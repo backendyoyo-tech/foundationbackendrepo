@@ -1,4 +1,5 @@
-const prisma = require("../config/db");
+const { db, jwtSecret } = require("../config/db");
+const { or } = require("@prisma/orm-postgres/orm-client");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 
@@ -32,11 +33,9 @@ exports.signup = async (req, res) => {
       return res.status(400).json({ message: "Mobile must be in format +91XXXXXXXXXX" });
     }
 
-    const existingUser = await prisma.user.findFirst({
-      where: {
-        OR: [{ email }, { mobile }],
-      },
-    });
+    const existingUser = await db.client.orm.public.User
+      .where((u) => or(u.email.eq(email), u.mobile.eq(mobile)))
+      .first();
 
     if (existingUser) {
       return res.status(400).json({ message: "User already exists" });
@@ -44,13 +43,11 @@ exports.signup = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        mobile,
-        password: hashedPassword,
-      },
+    const user = await db.client.orm.public.User.create({
+      name,
+      email,
+      mobile,
+      password: hashedPassword,
     });
 
     res.status(201).json({
@@ -74,9 +71,9 @@ exports.login = async (req, res) => {
       return res.status(400).json({ message: "Email and password required" });
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
+    const user = await db.client.orm.public.User
+      .where({ email })
+      .first();
 
     if (!user) {
       return res.status(400).json({ message: "User not found" });
@@ -90,7 +87,7 @@ exports.login = async (req, res) => {
 
     const token = jwt.sign(
       { userId: user.id },
-      process.env.JWT_SECRET,
+      jwtSecret,
       { expiresIn: "1d" }
     );
 

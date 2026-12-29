@@ -1,4 +1,5 @@
-const prisma = require("../config/db");
+const { db, jwtSecret } = require("../config/db");
+const { or } = require("@prisma/orm-postgres/orm-client");
 const jwt = require("jsonwebtoken");
 
 // const transporter = require("../config/mailer"); // 🔒 keep for future
@@ -17,14 +18,9 @@ exports.sendOtp = async (req, res) => {
       return res.status(400).json({ message: "Email or mobile required" });
     }
 
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: identifier },
-          { mobile: identifier }
-        ]
-      }
-    });
+    const user = await db.client.orm.public.User
+      .where((u) => or(u.email.eq(identifier), u.mobile.eq(identifier)))
+      .first();
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });
@@ -33,12 +29,10 @@ exports.sendOtp = async (req, res) => {
     const otp = generateOtp();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
-    await prisma.otp.create({
-      data: {
-        identifier,
-        otp,
-        expiresAt
-      }
+    await db.client.orm.public.Otp.create({
+      identifier,
+      otp,
+      expiresAt
     });
 
     // ================= EMAIL (FUTURE USE) =================
@@ -78,10 +72,10 @@ exports.verifyOtp = async (req, res) => {
   try {
     const { identifier, otp } = req.body;
 
-    const record = await prisma.otp.findFirst({
-      where: { identifier, otp },
-      orderBy: { createdAt: "desc" }
-    });
+    const record = await db.client.orm.public.Otp
+      .where({ identifier, otp })
+      .orderBy((o) => o.createdAt.desc())
+      .first();
 
     if (!record) {
       return res.status(400).json({ message: "Invalid OTP" });
@@ -91,25 +85,20 @@ exports.verifyOtp = async (req, res) => {
       return res.status(400).json({ message: "OTP expired" });
     }
 
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: identifier },
-          { mobile: identifier }
-        ]
-      }
-    });
+    const user = await db.client.orm.public.User
+      .where((u) => or(u.email.eq(identifier), u.mobile.eq(identifier)))
+      .first();
 
     const token = jwt.sign(
       { userId: user.id },
-      process.env.JWT_SECRET,
+      jwtSecret,
       { expiresIn: "1d" }
     );
 
     // delete OTP after use
-    await prisma.otp.delete({
-      where: { id: record.id }
-    });
+    await db.client.orm.public.Otp
+      .where({ id: record.id })
+      .deleteFirst();
 
     res.json({
       message: "Login successful",
