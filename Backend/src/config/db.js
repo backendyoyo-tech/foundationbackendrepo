@@ -1,5 +1,6 @@
-const { PrismaClient } = require("@prisma/client");
+const service = require("../service.mjs");
 
-const prisma = new PrismaClient();
+const { db } = service.default.load();
+const { jwtSecret } = service.default.input();
 
-module.exports = prisma;
+module.exports = { db, jwtSecret: jwtSecret.expose() };

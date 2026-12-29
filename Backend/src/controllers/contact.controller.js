@@ -1,4 +1,4 @@
-const prisma = require("../config/db");
+const { db } = require("../config/db");
 
 // CREATE CONTACT
 exports.createContact = async (req, res) => {
@@ -37,15 +37,13 @@ exports.createContact = async (req, res) => {
       });
     }
 
-    const contact = await prisma.contact.create({
-      data: {
-        firstName,
-        lastName,
-        email,
-        phone,
-        subject,
-        message,
-      },
+    const contact = await db.client.orm.public.Contact.create({
+      firstName,
+      lastName,
+      email,
+      phone,
+      subject,
+      message,
     });
 
     res.status(201).json({
@@ -63,11 +61,9 @@ exports.createContact = async (req, res) => {
 // GET ALL CONTACTS
 exports.getAllContacts = async (req, res) => {
   try {
-    const contacts = await prisma.contact.findMany({
-      orderBy: {
-        createdAt: "desc", // latest first
-      },
-    });
+    const contacts = await db.client.orm.public.Contact
+      .orderBy((c) => c.createdAt.desc()) // latest first
+      .all();
 
     res.status(200).json({
       count: contacts.length,

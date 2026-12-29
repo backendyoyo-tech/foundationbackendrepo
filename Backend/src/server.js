@@ -1,8 +1,8 @@
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config();
 
-const prisma = require("./config/db");
+const { db } = require("./config/db");
+const service = require("./service.mjs");
 const contactRoutes = require("./routes/contact.routes");
 const authRoutes = require("./routes/auth.routes");
 const app = express();
@@ -17,7 +17,7 @@ app.get("/", (req, res) => {
 
 // DB test route
 app.get("/users", async (req, res) => {
-  const users = await prisma.user.findMany();
+  const users = await db.client.orm.public.User.all();
   res.json(users);
 });
 
@@ -28,16 +28,16 @@ app.use("/api/contact", contactRoutes);
 app.use("/api/auth", authRoutes);
 
 
-const PORT = process.env.PORT || 5000;
+const port = service.default.port();
 
 // ✅ DB connection check + start server
 async function startServer() {
   try {
-    await prisma.$connect();
+    await db.client.execute(db.client.raw.sql`SELECT 1`.affectedCount().build());
     console.log("✅ Database connected successfully");
 
-    app.listen(PORT, () => {
-      console.log(`🚀 Server running on port ${PORT}`);
+    app.listen(port, "0.0.0.0", () => {
+      console.log(`🚀 Server running on port ${port}`);
     });
   } catch (error) {
     console.error("❌ Database connection failed:", error.message);
